@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 访客登记Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.VisitorMapper">
+
+    <!-- ==================== 结果映射 ==================== -->
+
+    <!-- 基础结果映射：映射visitor表的基本字段 -->
+    <resultMap id="BaseResultMap" type="Visitor">
+        <id column="id" property="id"/>
+        <result column="visitor_name" property="visitorName"/>
+        <result column="visitor_phone" property="visitorPhone"/>
+        <result column="id_card" property="idCard"/>
+        <result column="student_id" property="studentId"/>
+        <result column="building_id" property="buildingId"/>
+        <result column="reason" property="reason"/>
+        <result column="visit_time" property="visitTime"/>
+        <result column="leave_time" property="leaveTime"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 扩展结果映射：包含关联查询的学生姓名和楼栋名称 -->
+    <resultMap id="ExtResultMap" type="Visitor" extends="BaseResultMap">
+        <result column="student_name" property="studentName"/>
+        <result column="building_name" property="buildingName"/>
+    </resultMap>
+
+    <!-- ==================== 通用SQL片段 ==================== -->
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        v.id, v.visitor_name, v.visitor_phone, v.id_card, v.student_id,
+        v.building_id, v.reason, v.visit_time, v.leave_time, v.status,
+        v.create_time, v.update_time
+    </sql>
+
+    <!-- ==================== 查询操作 ==================== -->
+
+    <!-- 根据主键ID查询访客记录，关联用户表和楼栋表 -->
+    <select id="selectById" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            u.real_name AS student_name,
+            b.building_name
+        FROM visitor v
+        LEFT JOIN sys_user u ON v.student_id = u.id
+        LEFT JOIN building b ON v.building_id = b.id
+        WHERE v.id = #{id}
+    </select>
+
+    <!-- 条件动态查询访客列表，关联用户表和楼栋表，支持多条件筛选 -->
+    <select id="selectList" parameterType="Visitor" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            u.real_name AS student_name,
+            b.building_name
+        FROM visitor v
+        LEFT JOIN sys_user u ON v.student_id = u.id
+        LEFT JOIN building b ON v.building_id = b.id
+        <where>
+            <!-- 按访客姓名模糊查询 -->
+            <if test="visitorName != null and visitorName != ''">
+                AND v.visitor_name LIKE CONCAT('%', #{visitorName}, '%')
+            </if>
+            <!-- 按被访学生ID精确查询 -->
+            <if test="studentId != null">
+                AND v.student_id = #{studentId}
+            </if>
+            <!-- 按楼栋ID精确查询 -->
+            <if test="buildingId != null">
+                AND v.building_id = #{buildingId}
+            </if>
+            <!-- 按状态精确查询 -->
+            <if test="status != null">
+                AND v.status = #{status}
+            </if>
+        </where>
+        ORDER BY v.create_time DESC
+    </select>
+
+    <!-- 统计访客记录总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM visitor
+    </select>
+
+    <!-- 按月份统计访客数量，用于图表展示访客趋势 -->
+    <select id="countMonthlyVisitor" resultType="java.util.Map">
+        SELECT
+            DATE_FORMAT(visit_time, '%Y-%m') AS name,
+            COUNT(*) AS value
+        FROM visitor
+        WHERE visit_time IS NOT NULL
+        GROUP BY DATE_FORMAT(visit_time, '%Y-%m')
+        ORDER BY name ASC
+    </select>
+
+    <!-- ==================== 新增操作 ==================== -->
+
+    <!-- 新增访客记录，使用useGeneratedKeys回填自增主键 -->
+    <insert id="insert" parameterType="Visitor" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO visitor (
+            visitor_name, visitor_phone, id_card, student_id, building_id,
+            reason, visit_time, leave_time, status, create_time, update_time
+        ) VALUES (
+            #{visitorName}, #{visitorPhone}, #{idCard}, #{studentId}, #{buildingId},
+            #{reason}, #{visitTime}, #{leaveTime}, #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- ==================== 更新操作 ==================== -->
+
+    <!-- 动态更新访客记录，仅更新非空字段 -->
+    <update id="update" parameterType="Visitor">
+        UPDATE visitor
+        <set>
+            <if test="visitorName != null and visitorName != ''">
+                visitor_name = #{visitorName},
+            </if>
+            <if test="visitorPhone != null and visitorPhone != ''">
+                visitor_phone = #{visitorPhone},
+            </if>
+            <if test="idCard != null and idCard != ''">
+                id_card = #{idCard},
+            </if>
+            <if test="studentId != null">
+                student_id = #{studentId},
+            </if>
+            <if test="buildingId != null">
+                building_id = #{buildingId},
+            </if>
+            <if test="reason != null and reason != ''">
+                reason = #{reason},
+            </if>
+            <if test="visitTime != null">
+                visit_time = #{visitTime},
+            </if>
+            <if test="leaveTime != null">
+                leave_time = #{leaveTime},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- ==================== 删除操作 ==================== -->
+
+    <!-- 根据主键ID删除访客记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM visitor WHERE id = #{id}
+    </delete>
+
+</mapper>

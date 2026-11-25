@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 系统角色Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.SysRoleMapper">
+
+    <!-- ==================== 结果映射 ==================== -->
+
+    <!-- 基础结果映射：映射sys_role表的基本字段 -->
+    <resultMap id="BaseResultMap" type="SysRole">
+        <id column="id" property="id"/>
+        <result column="role_name" property="roleName"/>
+        <result column="role_key" property="roleKey"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- ==================== 通用SQL片段 ==================== -->
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        id, role_name, role_key, description, status, create_time, update_time
+    </sql>
+
+    <!-- ==================== 查询操作 ==================== -->
+
+    <!-- 根据主键ID查询角色信息 -->
+    <select id="selectById" parameterType="Integer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role
+        WHERE id = #{id}
+    </select>
+
+    <!-- 条件动态查询角色列表，支持多条件组合筛选 -->
+    <select id="selectList" parameterType="SysRole" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role
+        <where>
+            <!-- 按角色名称模糊查询 -->
+            <if test="roleName != null and roleName != ''">
+                AND role_name LIKE CONCAT('%', #{roleName}, '%')
+            </if>
+            <!-- 按角色标识键精确查询 -->
+            <if test="roleKey != null and roleKey != ''">
+                AND role_key = #{roleKey}
+            </if>
+            <!-- 按状态精确查询 -->
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询所有角色列表（用于下拉选择框） -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role
+        ORDER BY id ASC
+    </select>
+
+    <!-- ==================== 新增操作 ==================== -->
+
+    <!-- 新增角色记录，使用useGeneratedKeys回填自增主键 -->
+    <insert id="insert" parameterType="SysRole" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_role (
+            role_name, role_key, description, status, create_time, update_time
+        ) VALUES (
+            #{roleName}, #{roleKey}, #{description}, #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- ==================== 更新操作 ==================== -->
+
+    <!-- 动态更新角色信息，仅更新非空字段 -->
+    <update id="update" parameterType="SysRole">
+        UPDATE sys_role
+        <set>
+            <if test="roleName != null and roleName != ''">
+                role_name = #{roleName},
+            </if>
+            <if test="roleKey != null and roleKey != ''">
+                role_key = #{roleKey},
+            </if>
+            <if test="description != null and description != ''">
+                description = #{description},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- ==================== 删除操作 ==================== -->
+
+    <!-- 根据主键ID删除角色记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM sys_role WHERE id = #{id}
+    </delete>
+
+</mapper>

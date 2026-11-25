@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 角色-菜单关联Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.SysRoleMenuMapper">
+
+    <!-- ==================== 查询操作 ==================== -->
+
+    <!-- 根据角色ID查询该角色关联的所有菜单ID -->
+    <select id="selectMenuIdsByRoleId" parameterType="Integer" resultType="Integer">
+        SELECT menu_id
+        FROM sys_role_menu
+        WHERE role_id = #{roleId}
+    </select>
+
+    <!-- ==================== 新增操作 ==================== -->
+
+    <!-- 批量插入角色-菜单关联记录，使用foreach遍历菜单ID列表 -->
+    <insert id="insertBatch">
+        INSERT INTO sys_role_menu (role_id, menu_id) VALUES
+        <foreach collection="menuIds" item="menuId" separator=",">
+            (#{roleId}, #{menuId})
+        </foreach>
+    </insert>
+
+    <!-- ==================== 删除操作 ==================== -->
+
+    <!-- 根据角色ID删除所有关联的菜单记录（重新分配权限前调用） -->
+    <delete id="deleteByRoleId" parameterType="Integer">
+        DELETE FROM sys_role_menu WHERE role_id = #{roleId}
+    </delete>
+
+</mapper>

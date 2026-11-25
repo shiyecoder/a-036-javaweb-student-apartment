@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 维修申请Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.RepairMapper">
+
+    <!-- ==================== 结果映射 ==================== -->
+
+    <!-- 基础结果映射：映射repair表的基本字段 -->
+    <resultMap id="BaseResultMap" type="Repair">
+        <id column="id" property="id"/>
+        <result column="student_id" property="studentId"/>
+        <result column="room_id" property="roomId"/>
+        <result column="repair_type" property="repairType"/>
+        <result column="description" property="description"/>
+        <result column="images" property="images"/>
+        <result column="handler_id" property="handlerId"/>
+        <result column="handle_result" property="handleResult"/>
+        <result column="handle_time" property="handleTime"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 扩展结果映射：包含关联查询的学生姓名、房间号、楼栋名称、处理人姓名 -->
+    <resultMap id="ExtResultMap" type="Repair" extends="BaseResultMap">
+        <result column="student_name" property="studentName"/>
+        <result column="room_number" property="roomNumber"/>
+        <result column="building_name" property="buildingName"/>
+        <result column="handler_name" property="handlerName"/>
+    </resultMap>
+
+    <!-- ==================== 通用SQL片段 ==================== -->
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        rp.id, rp.student_id, rp.room_id, rp.repair_type, rp.description,
+        rp.images, rp.handler_id, rp.handle_result, rp.handle_time,
+        rp.status, rp.create_time, rp.update_time
+    </sql>
+
+    <!-- ==================== 查询操作 ==================== -->
+
+    <!-- 根据主键ID查询维修记录，关联学生、房间、楼栋、处理人表 -->
+    <select id="selectById" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            su.real_name AS student_name,
+            r.room_number,
+            b.building_name,
+            hu.real_name AS handler_name
+        FROM repair rp
+        LEFT JOIN sys_user su ON rp.student_id = su.id
+        LEFT JOIN room r ON rp.room_id = r.id
+        LEFT JOIN building b ON r.building_id = b.id
+        LEFT JOIN sys_user hu ON rp.handler_id = hu.id
+        WHERE rp.id = #{id}
+    </select>
+
+    <!-- 条件动态查询维修记录列表，关联多表，支持多条件筛选 -->
+    <select id="selectList" parameterType="Repair" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            su.real_name AS student_name,
+            r.room_number,
+            b.building_name,
+            hu.real_name AS handler_name
+        FROM repair rp
+        LEFT JOIN sys_user su ON rp.student_id = su.id
+        LEFT JOIN room r ON rp.room_id = r.id
+        LEFT JOIN building b ON r.building_id = b.id
+        LEFT JOIN sys_user hu ON rp.handler_id = hu.id
+        <where>
+            <!-- 按学生ID精确查询 -->
+            <if test="studentId != null">
+                AND rp.student_id = #{studentId}
+            </if>
+            <!-- 按房间ID精确查询 -->
+            <if test="roomId != null">
+                AND rp.room_id = #{roomId}
+            </if>
+            <!-- 按维修类型精确查询 -->
+            <if test="repairType != null and repairType != ''">
+                AND rp.repair_type = #{repairType}
+            </if>
+            <!-- 按维修状态精确查询 -->
+            <if test="status != null">
+                AND rp.status = #{status}
+            </if>
+        </where>
+        ORDER BY rp.create_time DESC
+    </select>
+
+    <!-- 统计维修记录总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM repair
+    </select>
+
+    <!-- 根据状态统计维修记录数量 -->
+    <select id="countByStatus" parameterType="Integer" resultType="int">
+        SELECT COUNT(*) FROM repair WHERE status = #{status}
+    </select>
+
+    <!-- 按维修类型分组统计数量，用于图表展示维修类型分布 -->
+    <select id="countByRepairType" resultType="java.util.Map">
+        SELECT
+            repair_type AS name,
+            COUNT(*) AS value
+        FROM repair
+        GROUP BY repair_type
+        ORDER BY value DESC
+    </select>
+
+    <!-- 按维修状态分组统计数量，用于图表展示状态分布 -->
+    <select id="countByStatusGroup" resultType="java.util.Map">
+        SELECT
+            CASE status
+                WHEN 0 THEN '待处理'
+                WHEN 1 THEN '处理中'
+                WHEN 2 THEN '已完成'
+                WHEN 3 THEN '已驳回'
+                ELSE '未知'
+            END AS name,
+            COUNT(*) AS value
+        FROM repair
+        GROUP BY status
+        ORDER BY status ASC
+    </select>
+
+    <!-- ==================== 新增操作 ==================== -->
+
+    <!-- 新增维修记录，使用useGeneratedKeys回填自增主键 -->
+    <insert id="insert" parameterType="Repair" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair (
+            student_id, room_id, repair_type, description, images,
+            handler_id, handle_result, handle_time, status,
+            create_time, update_time
+        ) VALUES (
+            #{studentId}, #{roomId}, #{repairType}, #{description}, #{images},
+            #{handlerId}, #{handleResult}, #{handleTime}, #{status},
+            NOW(), NOW()
+        )
+    </insert>
+
+    <!-- ==================== 更新操作 ==================== -->
+
+    <!-- 动态更新维修记录，仅更新非空字段 -->
+    <update id="update" parameterType="Repair">
+        UPDATE repair
+        <set>
+            <if test="studentId != null">
+                student_id = #{studentId},
+            </if>
+            <if test="roomId != null">
+                room_id = #{roomId},
+            </if>
+            <if test="repairType != null and repairType != ''">
+                repair_type = #{repairType},
+            </if>
+            <if test="description != null and description != ''">
+                description = #{description},
+            </if>
+            <if test="images != null and images != ''">
+                images = #{images},
+            </if>
+            <if test="handlerId != null">
+                handler_id = #{handlerId},
+            </if>
+            <if test="handleResult != null and handleResult != ''">
+                handle_result = #{handleResult},
+            </if>
+            <if test="handleTime != null">
+                handle_time = #{handleTime},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- ==================== 删除操作 ==================== -->
+
+    <!-- 根据主键ID删除维修记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM repair WHERE id = #{id}
+    </delete>
+
+</mapper>

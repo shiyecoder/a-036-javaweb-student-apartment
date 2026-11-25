@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 宿舍楼栋Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.BuildingMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="Building">
+        <id column="id" property="id"/>
+        <result column="building_name" property="buildingName"/>
+        <result column="building_code" property="buildingCode"/>
+        <result column="floor_count" property="floorCount"/>
+        <result column="gender_limit" property="genderLimit"/>
+        <result column="description" property="description"/>
+        <result column="image" property="image"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        id, building_name, building_code, floor_count, gender_limit,
+        description, image, status, create_time, update_time
+    </sql>
+
+    <!-- 根据主键ID查询楼栋信息 -->
+    <select id="selectById" parameterType="Integer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM building
+        WHERE id = #{id}
+    </select>
+
+    <!-- 条件动态查询楼栋列表 -->
+    <select id="selectList" parameterType="Building" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM building
+        <where>
+            <if test="buildingName != null and buildingName != ''">
+                AND building_name LIKE CONCAT('%', #{buildingName}, '%')
+            </if>
+            <if test="buildingCode != null and buildingCode != ''">
+                AND building_code LIKE CONCAT('%', #{buildingCode}, '%')
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询所有楼栋列表 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM building
+        ORDER BY building_code ASC
+    </select>
+
+    <!-- 统计楼栋总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM building
+    </select>
+
+    <!-- 新增楼栋记录 -->
+    <insert id="insert" parameterType="Building" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO building (
+            building_name, building_code, floor_count, gender_limit,
+            description, image, status, create_time, update_time
+        ) VALUES (
+            #{buildingName}, #{buildingCode}, #{floorCount}, #{genderLimit},
+            #{description}, #{image}, #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 动态更新楼栋信息 -->
+    <update id="update" parameterType="Building">
+        UPDATE building
+        <set>
+            <if test="buildingName != null and buildingName != ''">
+                building_name = #{buildingName},
+            </if>
+            <if test="buildingCode != null and buildingCode != ''">
+                building_code = #{buildingCode},
+            </if>
+            <if test="floorCount != null">
+                floor_count = #{floorCount},
+            </if>
+            <if test="genderLimit != null">
+                gender_limit = #{genderLimit},
+            </if>
+            <if test="description != null">
+                description = #{description},
+            </if>
+            <if test="image != null">
+                image = #{image},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据主键ID删除楼栋记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM building WHERE id = #{id}
+    </delete>
+
+</mapper>

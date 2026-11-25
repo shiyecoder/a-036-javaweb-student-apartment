@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 宿舍房间Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.RoomMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="Room">
+        <id column="id" property="id"/>
+        <result column="building_id" property="buildingId"/>
+        <result column="room_number" property="roomNumber"/>
+        <result column="room_type" property="roomType"/>
+        <result column="bed_count" property="bedCount"/>
+        <result column="used_count" property="usedCount"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 扩展结果映射：包含关联查询的楼栋名称 -->
+    <resultMap id="ExtResultMap" type="Room" extends="BaseResultMap">
+        <result column="building_name" property="buildingName"/>
+    </resultMap>
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        r.id, r.building_id, r.room_number, r.room_type, r.bed_count,
+        r.used_count, r.status, r.create_time, r.update_time
+    </sql>
+
+    <!-- 根据主键ID查询房间信息 -->
+    <select id="selectById" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            b.building_name
+        FROM room r
+        LEFT JOIN building b ON r.building_id = b.id
+        WHERE r.id = #{id}
+    </select>
+
+    <!-- 条件动态查询房间列表 -->
+    <select id="selectList" parameterType="Room" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            b.building_name
+        FROM room r
+        LEFT JOIN building b ON r.building_id = b.id
+        <where>
+            <if test="buildingId != null">
+                AND r.building_id = #{buildingId}
+            </if>
+            <if test="roomNumber != null and roomNumber != ''">
+                AND r.room_number LIKE CONCAT('%', #{roomNumber}, '%')
+            </if>
+            <if test="roomType != null and roomType != ''">
+                AND r.room_type = #{roomType}
+            </if>
+            <if test="status != null">
+                AND r.status = #{status}
+            </if>
+        </where>
+        ORDER BY r.create_time DESC
+    </select>
+
+    <!-- 根据楼栋ID查询该楼栋下的所有房间 -->
+    <select id="selectByBuildingId" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            b.building_name
+        FROM room r
+        LEFT JOIN building b ON r.building_id = b.id
+        WHERE r.building_id = #{buildingId}
+        ORDER BY r.room_number ASC
+    </select>
+
+    <!-- 查询有空余床位的房间列表 -->
+    <select id="selectAvailableRooms" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            b.building_name
+        FROM room r
+        LEFT JOIN building b ON r.building_id = b.id
+        WHERE r.used_count &lt; r.bed_count
+          AND r.status != 3
+        ORDER BY b.building_name ASC, r.room_number ASC
+    </select>
+
+    <!-- 根据楼栋ID查询有空余床位的房间列表 -->
+    <select id="selectAvailableRoomsByBuildingId" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            b.building_name
+        FROM room r
+        LEFT JOIN building b ON r.building_id = b.id
+        WHERE r.building_id = #{buildingId}
+          AND r.used_count &lt; r.bed_count
+          AND r.status != 3
+        ORDER BY r.room_number ASC
+    </select>
+
+    <!-- 统计房间总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM room
+    </select>
+
+    <!-- 根据楼栋ID统计房间数量 -->
+    <select id="countByBuildingId" parameterType="Integer" resultType="int">
+        SELECT COUNT(*) FROM room WHERE building_id = #{buildingId}
+    </select>
+
+    <!-- 新增房间记录 -->
+    <insert id="insert" parameterType="Room" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO room (
+            building_id, room_number, room_type, bed_count, used_count,
+            status, create_time, update_time
+        ) VALUES (
+            #{buildingId}, #{roomNumber}, #{roomType}, #{bedCount}, #{usedCount},
+            #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 动态更新房间信息 -->
+    <update id="update" parameterType="Room">
+        UPDATE room
+        <set>
+            <if test="buildingId != null">
+                building_id = #{buildingId},
+            </if>
+            <if test="roomNumber != null and roomNumber != ''">
+                room_number = #{roomNumber},
+            </if>
+            <if test="roomType != null and roomType != ''">
+                room_type = #{roomType},
+            </if>
+            <if test="bedCount != null">
+                bed_count = #{bedCount},
+            </if>
+            <if test="usedCount != null">
+                used_count = #{usedCount},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新房间的已使用床位数，同时同步更新房间状态 -->
+    <update id="updateUsedCount">
+        UPDATE room
+        SET used_count = #{usedCount},
+            status = CASE
+                WHEN status = 3 THEN 3
+                WHEN #{usedCount} &lt;= 0 THEN 0
+                WHEN #{usedCount} >= bed_count THEN 2
+                ELSE 1
+            END,
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据主键ID删除房间记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM room WHERE id = #{id}
+    </delete>
+
+</mapper>

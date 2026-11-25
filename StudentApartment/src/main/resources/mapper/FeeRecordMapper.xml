@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 费用记录Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.FeeRecordMapper">
+
+    <!-- ==================== 结果映射 ==================== -->
+
+    <!-- 基础结果映射：映射fee_record表的基本字段 -->
+    <resultMap id="BaseResultMap" type="FeeRecord">
+        <id column="id" property="id"/>
+        <result column="student_id" property="studentId"/>
+        <result column="fee_type" property="feeType"/>
+        <result column="amount" property="amount"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="pay_time" property="payTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 扩展结果映射：包含关联查询的学生姓名 -->
+    <resultMap id="ExtResultMap" type="FeeRecord" extends="BaseResultMap">
+        <result column="student_name" property="studentName"/>
+    </resultMap>
+
+    <!-- ==================== 通用SQL片段 ==================== -->
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        f.id, f.student_id, f.fee_type, f.amount, f.description,
+        f.status, f.pay_time, f.create_time, f.update_time
+    </sql>
+
+    <!-- ==================== 查询操作 ==================== -->
+
+    <!-- 根据主键ID查询费用记录，关联用户表获取学生姓名 -->
+    <select id="selectById" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            u.real_name AS student_name
+        FROM fee_record f
+        LEFT JOIN sys_user u ON f.student_id = u.id
+        WHERE f.id = #{id}
+    </select>
+
+    <!-- 条件动态查询费用记录列表，关联用户表，支持多条件筛选 -->
+    <select id="selectList" parameterType="FeeRecord" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            u.real_name AS student_name
+        FROM fee_record f
+        LEFT JOIN sys_user u ON f.student_id = u.id
+        <where>
+            <!-- 按学生ID精确查询 -->
+            <if test="studentId != null">
+                AND f.student_id = #{studentId}
+            </if>
+            <!-- 按费用类型精确查询 -->
+            <if test="feeType != null and feeType != ''">
+                AND f.fee_type = #{feeType}
+            </if>
+            <!-- 按缴费状态精确查询 -->
+            <if test="status != null">
+                AND f.status = #{status}
+            </if>
+        </where>
+        ORDER BY f.create_time DESC
+    </select>
+
+    <!-- 统计费用记录总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM fee_record
+    </select>
+
+    <!-- ==================== 新增操作 ==================== -->
+
+    <!-- 新增费用记录，使用useGeneratedKeys回填自增主键 -->
+    <insert id="insert" parameterType="FeeRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO fee_record (
+            student_id, fee_type, amount, description,
+            status, pay_time, create_time, update_time
+        ) VALUES (
+            #{studentId}, #{feeType}, #{amount}, #{description},
+            #{status}, #{payTime}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- ==================== 更新操作 ==================== -->
+
+    <!-- 动态更新费用记录，仅更新非空字段 -->
+    <update id="update" parameterType="FeeRecord">
+        UPDATE fee_record
+        <set>
+            <if test="studentId != null">
+                student_id = #{studentId},
+            </if>
+            <if test="feeType != null and feeType != ''">
+                fee_type = #{feeType},
+            </if>
+            <if test="amount != null">
+                amount = #{amount},
+            </if>
+            <if test="description != null and description != ''">
+                description = #{description},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            <if test="payTime != null">
+                pay_time = #{payTime},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- ==================== 删除操作 ==================== -->
+
+    <!-- 根据主键ID删除费用记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM fee_record WHERE id = #{id}
+    </delete>
+
+</mapper>

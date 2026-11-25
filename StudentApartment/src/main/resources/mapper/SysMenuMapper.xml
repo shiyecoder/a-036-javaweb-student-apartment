@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 系统菜单Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.SysMenuMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="SysMenu">
+        <id column="id" property="id"/>
+        <result column="menu_name" property="menuName"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="order_num" property="orderNum"/>
+        <result column="url" property="url"/>
+        <result column="menu_type" property="menuType"/>
+        <result column="icon" property="icon"/>
+        <result column="visible" property="visible"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        id, menu_name, parent_id, order_num, url, menu_type,
+        icon, visible, status, create_time, update_time
+    </sql>
+
+    <!-- 根据主键ID查询菜单信息 -->
+    <select id="selectById" parameterType="Integer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_menu
+        WHERE id = #{id}
+    </select>
+
+    <!-- 查询所有菜单列表 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_menu
+        ORDER BY order_num ASC, id ASC
+    </select>
+
+    <!-- 根据角色ID查询该角色关联的菜单列表 -->
+    <select id="selectMenusByRoleId" parameterType="Integer" resultMap="BaseResultMap">
+        SELECT
+            m.id, m.menu_name, m.parent_id, m.order_num, m.url, m.menu_type,
+            m.icon, m.visible, m.status, m.create_time, m.update_time
+        FROM sys_menu m
+        INNER JOIN sys_role_menu rm ON m.id = rm.menu_id
+        WHERE rm.role_id = #{roleId}
+        ORDER BY m.order_num ASC, m.id ASC
+    </select>
+
+    <!-- 新增菜单记录 -->
+    <insert id="insert" parameterType="SysMenu" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_menu (
+            menu_name, parent_id, order_num, url, menu_type,
+            icon, visible, status, create_time, update_time
+        ) VALUES (
+            #{menuName}, #{parentId}, #{orderNum}, #{url}, #{menuType},
+            #{icon}, #{visible}, #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 动态更新菜单信息 -->
+    <update id="update" parameterType="SysMenu">
+        UPDATE sys_menu
+        <set>
+            <if test="menuName != null and menuName != ''">
+                menu_name = #{menuName},
+            </if>
+            <if test="parentId != null">
+                parent_id = #{parentId},
+            </if>
+            <if test="orderNum != null">
+                order_num = #{orderNum},
+            </if>
+            <if test="url != null">
+                url = #{url},
+            </if>
+            <if test="menuType != null">
+                menu_type = #{menuType},
+            </if>
+            <if test="icon != null">
+                icon = #{icon},
+            </if>
+            <if test="visible != null">
+                visible = #{visible},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据主键ID删除菜单记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM sys_menu WHERE id = #{id}
+    </delete>
+
+    <!-- 根据父菜单ID删除所有子菜单 -->
+    <delete id="deleteByParentId" parameterType="Integer">
+        DELETE FROM sys_menu WHERE parent_id = #{parentId}
+    </delete>
+
+</mapper>

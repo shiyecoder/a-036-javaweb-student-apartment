@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 系统用户Mapper映射文件 -->
+<mapper namespace="com.dormitory.mapper.SysUserMapper">
+
+    <!-- ==================== 结果映射 ==================== -->
+
+    <!-- 基础结果映射：映射sys_user表的基本字段 -->
+    <resultMap id="BaseResultMap" type="SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="gender" property="gender"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="avatar" property="avatar"/>
+        <result column="role_id" property="roleId"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 扩展结果映射：包含关联查询的角色名称 -->
+    <resultMap id="ExtResultMap" type="SysUser" extends="BaseResultMap">
+        <result column="role_name" property="roleName"/>
+    </resultMap>
+
+    <!-- ==================== 通用SQL片段 ==================== -->
+
+    <!-- 基础列名列表 -->
+    <sql id="Base_Column_List">
+        u.id, u.username, u.password, u.real_name, u.gender, u.phone,
+        u.email, u.avatar, u.role_id, u.status, u.create_time, u.update_time
+    </sql>
+
+    <!-- ==================== 查询操作 ==================== -->
+
+    <!-- 根据主键ID查询用户信息，关联角色表获取角色名称 -->
+    <select id="selectById" parameterType="Integer" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_role r ON u.role_id = r.id
+        WHERE u.id = #{id}
+    </select>
+
+    <!-- 根据用户名查询用户信息，用于登录验证 -->
+    <select id="selectByUsername" parameterType="String" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_role r ON u.role_id = r.id
+        WHERE u.username = #{username}
+    </select>
+
+    <!-- 条件动态查询用户列表，支持多条件组合筛选 -->
+    <select id="selectList" parameterType="SysUser" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_role r ON u.role_id = r.id
+        <where>
+            <!-- 按用户名模糊查询 -->
+            <if test="username != null and username != ''">
+                AND u.username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <!-- 按真实姓名模糊查询 -->
+            <if test="realName != null and realName != ''">
+                AND u.real_name LIKE CONCAT('%', #{realName}, '%')
+            </if>
+            <!-- 按手机号模糊查询 -->
+            <if test="phone != null and phone != ''">
+                AND u.phone LIKE CONCAT('%', #{phone}, '%')
+            </if>
+            <!-- 按角色ID精确查询 -->
+            <if test="roleId != null">
+                AND u.role_id = #{roleId}
+            </if>
+            <!-- 按状态精确查询 -->
+            <if test="status != null">
+                AND u.status = #{status}
+            </if>
+        </where>
+        ORDER BY u.create_time DESC
+    </select>
+
+    <!-- 查询所有学生用户（排除管理员和宿管角色） -->
+    <select id="selectStudents" resultMap="ExtResultMap">
+        SELECT
+            <include refid="Base_Column_List"/>,
+            r.role_name
+        FROM sys_user u
+        LEFT JOIN sys_role r ON u.role_id = r.id
+        WHERE r.role_key NOT IN ('admin', 'dormAdmin')
+          AND u.status = 0
+        ORDER BY u.create_time DESC
+    </select>
+
+    <!-- 统计用户总数 -->
+    <select id="countTotal" resultType="int">
+        SELECT COUNT(*) FROM sys_user
+    </select>
+
+    <!-- 根据角色ID统计用户数量 -->
+    <select id="countByRoleId" parameterType="Integer" resultType="int">
+        SELECT COUNT(*) FROM sys_user WHERE role_id = #{roleId}
+    </select>
+
+    <!-- ==================== 新增操作 ==================== -->
+
+    <!-- 新增用户记录，使用useGeneratedKeys回填自增主键 -->
+    <insert id="insert" parameterType="SysUser" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (
+            username, password, real_name, gender, phone,
+            email, avatar, role_id, status, create_time, update_time
+        ) VALUES (
+            #{username}, #{password}, #{realName}, #{gender}, #{phone},
+            #{email}, #{avatar}, #{roleId}, #{status}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- ==================== 更新操作 ==================== -->
+
+    <!-- 动态更新用户信息，仅更新非空字段 -->
+    <update id="update" parameterType="SysUser">
+        UPDATE sys_user
+        <set>
+            <if test="username != null and username != ''">
+                username = #{username},
+            </if>
+            <if test="password != null and password != ''">
+                password = #{password},
+            </if>
+            <if test="realName != null and realName != ''">
+                real_name = #{realName},
+            </if>
+            <if test="gender != null and gender != ''">
+                gender = #{gender},
+            </if>
+            <if test="phone != null and phone != ''">
+                phone = #{phone},
+            </if>
+            <if test="email != null and email != ''">
+                email = #{email},
+            </if>
+            <if test="avatar != null and avatar != ''">
+                avatar = #{avatar},
+            </if>
+            <if test="roleId != null">
+                role_id = #{roleId},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 修改用户密码 -->
+    <update id="updatePassword">
+        UPDATE sys_user
+        SET password = #{password}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新用户头像路径 -->
+    <update id="updateAvatar">
+        UPDATE sys_user
+        SET avatar = #{avatar}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- ==================== 删除操作 ==================== -->
+
+    <!-- 根据主键ID删除用户记录 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM sys_user WHERE id = #{id}
+    </delete>
+
+</mapper>
